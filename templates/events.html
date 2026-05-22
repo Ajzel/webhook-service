@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Detail — Webhook Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0c10;
+      --surface:  #111520;
+      --border:   #1e2535;
+      --accent:   #4f8eff;
+      --accent2:  #7c3aed;
+      --green:    #22c55e;
+      --yellow:   #eab308;
+      --red:      #ef4444;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --card-glow: 0 0 0 1px var(--border), 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image: linear-gradient(rgba(79,142,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(79,142,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px; pointer-events: none; z-index: 0;
+    }
+
+    .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; padding: 28px 0 20px; }
+    .logo { padding: 0 20px 28px; border-bottom: 1px solid var(--border); }
+    .logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 10px; box-shadow: 0 0 20px rgba(79,142,255,0.3); }
+    .logo h1 { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; }
+    .logo span { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .nav { padding: 20px 12px; flex: 1; }
+    .nav-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; padding: 0 8px; margin-bottom: 8px; }
+    .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600; transition: all 0.15s; margin-bottom: 2px; }
+    .nav a:hover { background: var(--border); color: var(--text); }
+    .nav a.active { background: rgba(79,142,255,0.12); color: var(--accent); }
+    .nav a .icon { font-size: 15px; width: 20px; text-align: center; }
+    .status-bar { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .main { margin-left: 220px; padding: 32px 36px; position: relative; z-index: 1; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; }
+    .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+    .breadcrumb a { color: var(--muted); text-decoration: none; }
+    .breadcrumb a:hover { color: var(--accent); }
+    .breadcrumb .sep { opacity: 0.4; }
+    .breadcrumb .current { color: var(--text); font-weight: 700; }
+
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 700; font-family: 'Syne', sans-serif; cursor: pointer; text-decoration: none; transition: all 0.15s; border: none; }
+    .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-retry { background: rgba(234,179,8,0.1); color: var(--yellow); border: 1px solid rgba(234,179,8,0.2); font-family: 'Syne', sans-serif; cursor: pointer; }
+    .btn-retry:hover { background: rgba(234,179,8,0.2); }
+
+    .layout { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--card-glow); overflow: hidden; animation: fadeUp 0.4s ease both; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card-header { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .card-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .card-title .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+    /* Event info */
+    .info-list { padding: 8px 0; }
+    .info-row { padding: 12px 22px; display: flex; gap: 16px; border-bottom: 1px solid rgba(30,37,53,0.5); }
+    .info-row:last-child { border-bottom: none; }
+    .info-key { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; width: 80px; flex-shrink: 0; padding-top: 2px; }
+    .info-val { font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--text); word-break: break-all; }
+
+    .event-type-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      padding: 4px 10px; border-radius: 6px;
+      background: rgba(79,142,255,0.08); color: var(--accent);
+      border: 1px solid rgba(79,142,255,0.15);
+    }
+    .event-type-badge::before { content: '⬡'; font-size: 10px; }
+
+    /* Payload */
+    .payload-block {
+      margin: 16px 22px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #a5f3fc;
+      line-height: 1.7;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    /* Attempts table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 10px 20px; text-align: left; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+    td { padding: 14px 20px; font-size: 12px; border-bottom: 1px solid rgba(30,37,53,0.5); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(79,142,255,0.03); }
+
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .text-muted { color: var(--muted); }
+
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 20px; font-size: 10px; font-weight: 700; letter-spacing: 0.03em; font-family: 'JetBrains Mono', monospace; }
+    .badge::before { content: '●'; font-size: 7px; }
+    .badge-green { background: rgba(34,197,94,0.1); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+    .badge-red   { background: rgba(239,68,68,0.1);  color: var(--red);   border: 1px solid rgba(239,68,68,0.2); }
+    .badge-yellow{ background: rgba(234,179,8,0.1);  color: var(--yellow);border: 1px solid rgba(234,179,8,0.2); }
+    .badge-blue  { background: rgba(79,142,255,0.1); color: var(--accent);border: 1px solid rgba(79,142,255,0.2); }
+
+    /* Timeline dots */
+    .attempt-num {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: var(--border); display: inline-flex;
+      align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; font-family: 'JetBrains Mono', monospace;
+    }
+
+    .empty { padding: 48px 20px; text-align: center; color: var(--muted); }
+    .empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.3; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🪝</div>
+    <h1>WEBHOOK</h1>
+    <span>delivery service</span>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">Navigation</div>
+    <a href="/dashboard"><span class="icon">◈</span> Overview</a>
+    <a href="/dashboard/subscriptions"><span class="icon">⊕</span> Subscriptions</a>
+    <a href="/docs"><span class="icon">⟨/⟩</span> API Docs</a>
+  </nav>
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    Worker active
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="breadcrumb">
+      <a href="/dashboard">Overview</a>
+      <span class="sep">›</span>
+      <span class="current">Event Detail</span>
+    </div>
+    <a href="/dashboard" class="btn btn-ghost">← Back to Dashboard</a>
+  </div>
+
+  <div class="layout">
+
+    <!-- Event info card -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="dot"></div> Event Info</div>
+        </div>
+        <div class="info-list">
+          <div class="info-row">
+            <div class="info-key">Type</div>
+            <div class="info-val"><span class="event-type-badge">{{ event.event_type }}</span></div>
+          </div>
+          <div class="info-row">
+            <div class="info-key">ID</div>
+            <div class="info-val" style="color:var(--muted)">{{ event.id }}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-key">Received</div>
+            <div class="info-val" style="color:var(--muted)">{{ event.received_at.strftime('%Y-%m-%d %H:%M:%S') if event.received_at else '—' }}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-key">Attempts</div>
+            <div class="info-val">{{ attempts | length }}</div>
+          </div>
+        </div>
+
+        <div style="padding: 0 22px; padding-bottom: 6px; font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;">Payload</div>
+        <div class="payload-block">{{ event.payload }}</div>
+        <div style="height:16px"></div>
+      </div>
+    </div>
+
+    <!-- Delivery attempts -->
+    <div class="card" style="animation-delay:0.1s">
+      <div class="card-header">
+        <div class="card-title"><div class="dot" style="background:var(--yellow)"></div> Delivery Attempts</div>
+        <span style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--muted)">{{ attempts | length }} attempt{{ 's' if attempts | length != 1 else '' }}</span>
+      </div>
+
+      {% if attempts %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Status</th>
+              <th>HTTP Code</th>
+              <th>Attempted At</th>
+              <th>Next Retry</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in attempts %}
+            <tr>
+              <td><span class="attempt-num">{{ a.attempt_number }}</span></td>
+              <td>
+                {% if a.status == 'success' %}
+                  <span class="badge badge-green">success</span>
+                {% elif a.status == 'failed' %}
+                  <span class="badge badge-red">failed</span>
+                {% elif a.status == 'pending' %}
+                  <span class="badge badge-blue">pending</span>
+                {% elif a.status == 'in_flight' %}
+                  <span class="badge badge-yellow">in flight</span>
+                {% elif a.status == 'retried' %}
+                  <span class="badge" style="background:rgba(100,116,139,0.1);color:var(--muted);border:1px solid var(--border)">retried</span>
+                {% else %}
+                  <span class="badge badge-yellow">{{ a.status }}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if a.response_code %}
+                  <span class="mono" style="color: {% if a.response_code >= 200 and a.response_code < 300 %}var(--green){% elif a.response_code >= 400 %}var(--red){% else %}var(--yellow){% endif %}">
+                    {{ a.response_code }}
+                  </span>
+                {% else %}
+                  <span class="mono text-muted">—</span>
+                {% endif %}
+              </td>
+              <td><span class="mono text-muted">{{ a.attempted_at.strftime('%H:%M:%S') if a.attempted_at else '—' }}</span></td>
+              <td><span class="mono text-muted">{{ a.next_retry_at.strftime('%H:%M:%S') if a.next_retry_at else '—' }}</span></td>
+              <td>
+                {% if a.status == 'failed' %}
+                <form method="post" action="/retry/{{ a.id }}/redirect" style="display:inline">
+                  <button type="submit" class="btn btn-retry" style="padding:5px 12px; font-size:11px;">↻ Retry</button>
+                </form>
+                {% else %}
+                  <span class="mono text-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty">
+        <div class="empty-icon">⏳</div>
+        <p>No delivery attempts yet.<br>The worker will pick this up shortly.</p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>

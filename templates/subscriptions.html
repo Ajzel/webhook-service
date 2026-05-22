@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subscriptions — Webhook Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0c10;
+      --surface:  #111520;
+      --border:   #1e2535;
+      --accent:   #4f8eff;
+      --accent2:  #7c3aed;
+      --green:    #22c55e;
+      --yellow:   #eab308;
+      --red:      #ef4444;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --card-glow: 0 0 0 1px var(--border), 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(79,142,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,142,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0; width: 220px;
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 100; padding: 28px 0 20px;
+    }
+    .logo { padding: 0 20px 28px; border-bottom: 1px solid var(--border); }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; margin-bottom: 10px; box-shadow: 0 0 20px rgba(79,142,255,0.3);
+    }
+    .logo h1 { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; }
+    .logo span { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .nav { padding: 20px 12px; flex: 1; }
+    .nav-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; padding: 0 8px; margin-bottom: 8px; }
+    .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600; transition: all 0.15s; margin-bottom: 2px; }
+    .nav a:hover { background: var(--border); color: var(--text); }
+    .nav a.active { background: rgba(79,142,255,0.12); color: var(--accent); }
+    .nav a .icon { font-size: 15px; width: 20px; text-align: center; }
+    .status-bar { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .main { margin-left: 220px; padding: 32px 36px; position: relative; z-index: 1; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; }
+    .page-title { font-size: 22px; font-weight: 800; }
+    .page-title span { color: var(--accent); }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 700;
+      font-family: 'Syne', sans-serif; cursor: pointer; text-decoration: none;
+      transition: all 0.15s; border: none;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #3b7ced; box-shadow: 0 0 20px rgba(79,142,255,0.4); }
+    .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { background: rgba(239,68,68,0.1); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+    .btn-danger:hover { background: rgba(239,68,68,0.2); }
+
+    .layout { display: grid; grid-template-columns: 1fr 420px; gap: 24px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; box-shadow: var(--card-glow); overflow: hidden;
+      animation: fadeUp 0.4s ease both;
+    }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card-header {
+      padding: 18px 22px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .card-title .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .card-badge { font-size: 11px; font-family: 'JetBrains Mono', monospace; background: rgba(79,142,255,0.1); color: var(--accent); padding: 3px 8px; border-radius: 20px; border: 1px solid rgba(79,142,255,0.2); }
+
+    /* Form */
+    .form-body { padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    input[type="text"] {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 14px; color: var(--text); font-size: 13px; font-family: 'JetBrains Mono', monospace;
+      transition: border-color 0.15s; outline: none; width: 100%;
+    }
+    input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,142,255,0.1); }
+    input[type="text"]::placeholder { color: var(--muted); }
+    .hint { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 10px 20px; text-align: left; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+    td { padding: 14px 20px; font-size: 12px; border-bottom: 1px solid rgba(30,37,53,0.5); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(79,142,255,0.03); }
+
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .text-muted { color: var(--muted); }
+
+    .filter-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: 'JetBrains Mono', monospace; font-size: 11px;
+      padding: 3px 8px; border-radius: 6px;
+      background: rgba(124,58,237,0.1); color: #a78bfa;
+      border: 1px solid rgba(124,58,237,0.2);
+    }
+    .filter-chip::before { content: 'filter:'; opacity: 0.6; font-size: 9px; }
+
+    .url-cell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .empty { padding: 48px 20px; text-align: center; color: var(--muted); }
+    .empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.3; }
+    .empty p { font-size: 13px; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🪝</div>
+    <h1>WEBHOOK</h1>
+    <span>delivery service</span>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">Navigation</div>
+    <a href="/dashboard"><span class="icon">◈</span> Overview</a>
+    <a href="/dashboard/subscriptions" class="active"><span class="icon">⊕</span> Subscriptions</a>
+    <a href="/docs"><span class="icon">⟨/⟩</span> API Docs</a>
+  </nav>
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    Worker active
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div>
+      <div class="page-title">Manage <span>Subscriptions</span></div>
+    </div>
+    <a href="/dashboard" class="btn btn-ghost">← Back to Overview</a>
+  </div>
+
+  <div class="layout">
+
+    <!-- Existing subscriptions -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="dot" style="background:var(--green)"></div> Active Subscriptions</div>
+        <span class="card-badge">{{ subs | length }} total</span>
+      </div>
+      <div class="table-wrap">
+        {% if subs %}
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Target URL</th>
+              <th>Event Filter</th>
+              <th>Created</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in subs %}
+            <tr>
+              <td><span class="mono text-muted">{{ s.id | truncate(10, killwords=True, end='…') }}</span></td>
+              <td><span class="mono url-cell" title="{{ s.target_url }}">{{ s.target_url }}</span></td>
+              <td><span class="filter-chip">{{ s.event_filter }}</span></td>
+              <td><span class="mono text-muted">{{ s.created_at.strftime('%b %d, %H:%M') if s.created_at else '—' }}</span></td>
+              <td>
+                <form method="post" action="/subscriptions/{{ s.id }}/delete" style="display:inline">
+                  <button type="submit" class="btn btn-danger" style="padding:5px 10px; font-size:11px;">Deactivate</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty">
+          <div class="empty-icon">⊕</div>
+          <p>No subscriptions yet.<br>Create one using the form →</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Create form -->
+    <div class="card" style="animation-delay:0.1s">
+      <div class="card-header">
+        <div class="card-title"><div class="dot"></div> New Subscription</div>
+      </div>
+      <form method="post" action="/subscriptions">
+        <div class="form-body">
+          <div class="form-group">
+            <label>Target URL *</label>
+            <input type="text" name="target_url" placeholder="https://your-server.com/webhook" required>
+            <span class="hint">Where events will be delivered via POST</span>
+          </div>
+          <div class="form-group">
+            <label>Event Filter *</label>
+            <input type="text" name="event_filter" placeholder="order.* or user.created" required>
+            <span class="hint">Supports wildcards: order.* matches order.created, order.updated</span>
+          </div>
+          <div class="form-group">
+            <label>Secret (optional)</label>
+            <input type="text" name="secret" placeholder="your-hmac-secret">
+            <span class="hint">Used to sign payloads via X-Webhook-Signature header</span>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">
+            ＋ Create Subscription
+          </button>
+        </div>
+      </form>
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>

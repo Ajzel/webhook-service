@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Webhook Delivery Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0c10;
+      --surface:  #111520;
+      --border:   #1e2535;
+      --accent:   #4f8eff;
+      --accent2:  #7c3aed;
+      --green:    #22c55e;
+      --yellow:   #eab308;
+      --red:      #ef4444;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --card-glow: 0 0 0 1px var(--border), 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(79,142,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,142,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      position: fixed;
+      left: 0; top: 0; bottom: 0;
+      width: 220px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 100;
+      padding: 28px 0 20px;
+    }
+
+    .logo {
+      padding: 0 20px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      margin-bottom: 10px;
+      box-shadow: 0 0 20px rgba(79,142,255,0.3);
+    }
+    .logo h1 { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; color: var(--text); }
+    .logo span { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+    .nav { padding: 20px 12px; flex: 1; }
+    .nav-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      text-transform: uppercase;
+      padding: 0 8px;
+      margin-bottom: 8px;
+    }
+    .nav a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+      margin-bottom: 2px;
+    }
+    .nav a:hover { background: var(--border); color: var(--text); }
+    .nav a.active { background: rgba(79,142,255,0.12); color: var(--accent); }
+    .nav a .icon { font-size: 15px; width: 20px; text-align: center; }
+
+    .status-bar {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Main ── */
+    .main {
+      margin-left: 220px;
+      padding: 32px 36px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
+    }
+    .page-title { font-size: 22px; font-weight: 800; }
+    .page-title span { color: var(--accent); }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: 'Syne', sans-serif;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s;
+      border: none;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #3b7ced; box-shadow: 0 0 20px rgba(79,142,255,0.4); }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Stats ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: var(--card-glow);
+      position: relative;
+      overflow: hidden;
+      animation: fadeUp 0.4s ease both;
+    }
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .stat-card:hover::after { opacity: 1; }
+    .stat-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 10px; }
+    .stat-value { font-size: 28px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+    .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+    .stat-icon {
+      position: absolute;
+      top: 18px; right: 18px;
+      font-size: 22px;
+      opacity: 0.15;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .stat-card:nth-child(1) { animation-delay: 0.05s; }
+    .stat-card:nth-child(2) { animation-delay: 0.1s; }
+    .stat-card:nth-child(3) { animation-delay: 0.15s; }
+    .stat-card:nth-child(4) { animation-delay: 0.2s; }
+
+    /* ── Grid layout ── */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 20px;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--card-glow);
+      overflow: hidden;
+      animation: fadeUp 0.4s ease 0.25s both;
+    }
+    .card-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .card-title .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .card-badge {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(79,142,255,0.1);
+      color: var(--accent);
+      padding: 3px 8px;
+      border-radius: 20px;
+      border: 1px solid rgba(79,142,255,0.2);
+    }
+
+    /* ── Table ── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      padding: 10px 20px;
+      text-align: left;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: rgba(0,0,0,0.2);
+    }
+    td {
+      padding: 13px 20px;
+      font-size: 12px;
+      border-bottom: 1px solid rgba(30,37,53,0.5);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(79,142,255,0.03); }
+
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .text-muted { color: var(--muted); }
+
+    /* Event type badge */
+    .event-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(79,142,255,0.08);
+      color: var(--accent);
+      border: 1px solid rgba(79,142,255,0.15);
+      white-space: nowrap;
+    }
+    .event-badge::before { content: '⬡'; font-size: 9px; }
+
+    /* Status badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .badge-green { background: rgba(34,197,94,0.1); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+    .badge-red   { background: rgba(239,68,68,0.1);  color: var(--red);   border: 1px solid rgba(239,68,68,0.2); }
+    .badge-yellow{ background: rgba(234,179,8,0.1);  color: var(--yellow);border: 1px solid rgba(234,179,8,0.2); }
+    .badge-blue  { background: rgba(79,142,255,0.1); color: var(--accent);border: 1px solid rgba(79,142,255,0.2); }
+
+    .badge::before { content: '●'; font-size: 7px; }
+
+    /* Link */
+    .link { color: var(--accent); text-decoration: none; font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+    .link:hover { text-decoration: underline; }
+
+    /* Empty state */
+    .empty {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.3; }
+    .empty p { font-size: 13px; }
+
+    /* Subs list */
+    .sub-item {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      transition: background 0.15s;
+    }
+    .sub-item:last-child { border-bottom: none; }
+    .sub-item:hover { background: rgba(79,142,255,0.03); }
+    .sub-avatar {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .sub-info { flex: 1; min-width: 0; }
+    .sub-url {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+    .sub-filter {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🪝</div>
+    <h1>WEBHOOK</h1>
+    <span>delivery service</span>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">Navigation</div>
+    <a href="/dashboard" class="active">
+      <span class="icon">◈</span> Overview
+    </a>
+    <a href="/dashboard/subscriptions">
+      <span class="icon">⊕</span> Subscriptions
+    </a>
+    <a href="/docs">
+      <span class="icon">⟨/⟩</span> API Docs
+    </a>
+  </nav>
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    Worker active
+  </div>
+</aside>
+
+<!-- Main content -->
+<main class="main">
+  <div class="topbar">
+    <div>
+      <div class="page-title">Overview <span>Dashboard</span></div>
+    </div>
+    <div class="topbar-right">
+      <a href="/dashboard/subscriptions" class="btn btn-primary">＋ New Subscription</a>
+      <a href="/docs" class="btn btn-ghost">API Docs ↗</a>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Total Events</div>
+      <div class="stat-value">{{ events | length }}</div>
+      <div class="stat-sub">last 50 shown</div>
+      <div class="stat-icon">⬡</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Active Subscriptions</div>
+      <div class="stat-value">{{ subs | length }}</div>
+      <div class="stat-sub">currently listening</div>
+      <div class="stat-icon">⊕</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Delivered</div>
+      <div class="stat-value" style="color: var(--green);">—</div>
+      <div class="stat-sub">this session</div>
+      <div class="stat-icon">✓</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Failed</div>
+      <div class="stat-value" style="color: var(--red);">—</div>
+      <div class="stat-sub">needs attention</div>
+      <div class="stat-icon">⚠</div>
+    </div>
+  </div>
+
+  <!-- Content grid -->
+  <div class="content-grid">
+
+    <!-- Events table -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="dot"></div> Recent Events</div>
+        <span class="card-badge">{{ events | length }} events</span>
+      </div>
+      <div class="table-wrap">
+        {% if events %}
+        <table>
+          <thead>
+            <tr>
+              <th>Event Type</th>
+              <th>Event ID</th>
+              <th>Received</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in events %}
+            <tr>
+              <td><span class="event-badge">{{ e.event_type }}</span></td>
+              <td><span class="mono text-muted">{{ e.id | truncate(16, killwords=True, end='…') }}</span></td>
+              <td><span class="mono text-muted">{{ e.received_at.strftime('%b %d, %H:%M:%S') if e.received_at else '—' }}</span></td>
+              <td><a href="/dashboard/events/{{ e.id }}" class="link">View attempts →</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty">
+          <div class="empty-icon">⬡</div>
+          <p>No events ingested yet.<br>POST to <code style="color:var(--accent)">/ingest</code> to get started.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Subscriptions sidebar -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="dot" style="background:var(--green)"></div> Subscriptions</div>
+        <span class="card-badge">{{ subs | length }} active</span>
+      </div>
+      {% if subs %}
+        {% for s in subs %}
+        <div class="sub-item">
+          <div class="sub-avatar">🔗</div>
+          <div class="sub-info">
+            <div class="sub-url">{{ s.target_url }}</div>
+            <div class="sub-filter">filter: {{ s.event_filter }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="empty">
+        <div class="empty-icon">⊕</div>
+        <p>No subscriptions yet.<br><a href="/dashboard/subscriptions" class="link">Create one →</a></p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>
